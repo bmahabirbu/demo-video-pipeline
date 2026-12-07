@@ -106,13 +106,12 @@ export function plainChecks(
 ): CheckResult[] {
   const checks: CheckResult[] = [];
   // The recorder's sync marker is for the studio only: a cut that lets it through is a bug.
+  const shown = markers.map(span => `${span.start.toFixed(1)}–${span.end.toFixed(1)}s`).join(', ');
   checks.push({
     name: 'no sync marker in the video',
     severity: 'error',
     passed: markers.length === 0,
-    detail: markers.length
-      ? `the magenta sync square shows at ${markers.map(span => `${span.start.toFixed(1)}–${span.end.toFixed(1)}s`).join(', ')}`
-      : 'ok',
+    detail: markers.length ? `the magenta sync square shows at ${shown}` : 'ok',
   });
   if (edl.targetSeconds !== undefined) {
     const low = edl.targetSeconds * (1 - LENGTH_TOLERANCE);
