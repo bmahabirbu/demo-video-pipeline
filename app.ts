@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { _electron as electron, type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
-import type { DemoApp } from './src/define.ts';
+import type { DemoApp, LaunchOptions } from './src/define.ts';
 
 /** No page objects: steps use ctx.page with the selectors the agent already found. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -35,6 +35,80 @@ const SETTINGS = {
   'telemetry.check': true,
 };
 
+/** A normal start shows the welcome page within a few seconds; this leaves room for a slow machine. */
+const READY_TIMEOUT_MS = 60_000;
+
+/** Start Podman Desktop from the checkout with a fresh profile, so two recordings of the same steps start the same. */
+async function start(options: LaunchOptions): Promise<ElectronApplication> {
+  const work = checkout();
+  const home = await mkdtemp(join(tmpdir(), 'evidence-home-'));
+  await mkdir(join(home, 'configuration'), { recursive: true });
+  await writeFile(join(home, 'configuration', 'settings.json'), JSON.stringify(SETTINGS, undefined, 2));
+  // The electron package exports the path of its binary.
+  const executablePath = createRequire(join(work, 'package.json'))('electron') as string;
+  return electron.launch({
+    executablePath,
+    args: [
+      work,
+      // Its own Electron data folder: Podman Desktop allows one instance per data folder, and
+      // another one (the one the agent drives, or a person's own) may be running.
+      `--user-data-dir=${join(home, 'electron-data')}`,
+      // Linux runners restrict unprivileged user namespaces: no Chromium sandbox there.
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      ...options.extraArgs,
+    ],
+    env: { ...process.env, PODMAN_DESKTOP_HOME_DIR: home } as Record<string, string>,
+    recordVideo: options.recordVideo,
+  });
+}
+
+/** Whether the window got as far as the welcome page or the main navigation. */
+async function isReady(electronApp: ElectronApplication, timeout: number): Promise<boolean> {
+  try {
+    const page = await electronApp.firstWindow({ timeout });
+    const skip = page.getByRole('button', { name: 'Skip' });
+    const navigation = page.getByRole('navigation', { name: 'AppNavigation' });
+    await skip.or(navigation).first().waitFor({ state: 'visible', timeout });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What a window that is not ready shows, as text, for whoever reads the log. */
+async function describeWindow(electronApp: ElectronApplication): Promise<string> {
+  try {
+    const [page] = electronApp.windows();
+    if (!page) {
+      return '(no window)';
+    }
+    const snapshot = await page.locator('body').ariaSnapshot({ timeout: 5_000 });
+    return snapshot.trim() ? snapshot.slice(0, 2_000) : '(an empty page)';
+  } catch (error: unknown) {
+    return `(could not read the window: ${String(error).split('\n')[0]})`;
+  }
+}
+
+/**
+ * Podman Desktop stops its extensions before it quits, and keeps its window on macOS: a plain
+ * close() can wait forever. Ask it to exit at once, as its own tests end up doing, and force it
+ * if it has not gone after a few seconds.
+ */
+async function stop(electronApp: ElectronApplication): Promise<void> {
+  const child = electronApp.process();
+  const gone = new Promise<void>(resolve => {
+    if (child.exitCode !== null) {
+      resolve();
+    } else {
+      child.once('exit', () => resolve());
+    }
+  });
+  electronApp.evaluate(({ app: electron }) => electron.exit(0)).catch(() => undefined);
+  const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
+  await gone;
+  clearTimeout(timer);
+}
+
 export const app: DemoApp<DemoPages> = {
   test,
   expect,
@@ -47,27 +121,18 @@ export const app: DemoApp<DemoPages> = {
     }
   },
   async launch(options): Promise<ElectronApplication> {
-    const work = checkout();
-    // A fresh profile every time, so two recordings of the same steps start the same.
-    const home = await mkdtemp(join(tmpdir(), 'evidence-home-'));
-    await mkdir(join(home, 'configuration'), { recursive: true });
-    await writeFile(join(home, 'configuration', 'settings.json'), JSON.stringify(SETTINGS, undefined, 2));
-    // The electron package exports the path of its binary.
-    const executablePath = createRequire(join(work, 'package.json'))('electron') as string;
-    return electron.launch({
-      executablePath,
-      args: [
-        work,
-        // Its own Electron data folder: Podman Desktop allows one instance per data folder, and
-        // another one (the one the agent drives, or a person's own) may be running.
-        `--user-data-dir=${join(home, 'electron-data')}`,
-        // Linux runners restrict unprivileged user namespaces: no Chromium sandbox there.
-        ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-        ...options.extraArgs,
-      ],
-      env: { ...process.env, PODMAN_DESKTOP_HOME_DIR: home } as Record<string, string>,
-      recordVideo: options.recordVideo,
-    });
+    // Now and then (seen on the first start after the machine sat idle) the window loads but the
+    // application never finishes starting. Waiting does not help and a second start does: so a
+    // start that is not ready in time is stopped, reported, and tried once more.
+    const first = await start(options);
+    if (await isReady(first, READY_TIMEOUT_MS)) {
+      return first;
+    }
+    console.log(`Podman Desktop was not ready after ${READY_TIMEOUT_MS / 1000}s. Its window showed:`);
+    console.log(await describeWindow(first));
+    console.log('Starting it once more.');
+    await stop(first);
+    return start(options);
   },
   async firstPage(electronApp): Promise<Page> {
     const page = await electronApp.firstWindow();
@@ -81,22 +146,6 @@ export const app: DemoApp<DemoPages> = {
     await expect(navigation).toBeVisible({ timeout: 30_000 });
     return page;
   },
-  async close(electronApp): Promise<void> {
-    // Podman Desktop stops its extensions before it quits, and keeps its window on macOS: a
-    // plain close() can wait forever. Ask it to exit at once, as its own tests end up doing,
-    // and force it if it has not gone after a few seconds.
-    const child = electronApp.process();
-    const gone = new Promise<void>(resolve => {
-      if (child.exitCode !== null) {
-        resolve();
-      } else {
-        child.once('exit', () => resolve());
-      }
-    });
-    electronApp.evaluate(({ app: electron }) => electron.exit(0)).catch(() => undefined);
-    const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
-    await gone;
-    clearTimeout(timer);
-  },
+  close: stop,
   pages: () => ({}),
 };

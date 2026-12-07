@@ -170,6 +170,11 @@ page, how to close it, and its name. Nothing else is application-specific.
 - Not tested: Linux with a virtual display (it must be at least 1920×1080), pulling the image
   from a registry, Docker.
 - The macaron-bot run was one pull request, on a developer machine, with nothing posted to GitHub.
+- Getting started for Podman Desktop was tried from a fresh clone by an assistant given only the
+  skill: it produced a 22-second video in three rehearsals and one recording.
+- Known: the first start of Podman Desktop after the machine has sat idle sometimes stalls on a
+  loaded but unfinished window. The cause is not known. The adapter waits 60 seconds, prints what
+  the window shows, and starts the application once more.
 
 ## Licence
 

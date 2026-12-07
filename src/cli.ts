@@ -148,7 +148,11 @@ async function record(names: string[], rehearse: boolean, flags: Flags): Promise
     } else if (attempt) {
       const folder = join(OUT_ROOT, name, folderName);
       console.log(`FAIL  ${name}: ${attempt.error ?? 'unknown error'}`);
-      console.log(`      the page when it failed, as text: ${folder}/failure.aria.yml (picture: failure.png)`);
+      if (existsSync(join(folder, 'failure.aria.yml'))) {
+        console.log(`      the page when it failed, as text: ${folder}/failure.aria.yml (picture: failure.png)`);
+      } else {
+        console.log('      it failed before the first step: the application did not start. Run it once more.');
+      }
     } else {
       console.log(`FAIL  ${name}: the recorder wrote nothing`);
     }

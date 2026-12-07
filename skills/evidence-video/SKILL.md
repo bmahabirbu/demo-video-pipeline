@@ -16,9 +16,10 @@ no AI and give the same video every time.
 
 These must be true; if one is not, say which and stop:
 
-- `EVIDENCE_APP_DIR` is the application's checkout, already built.
+- `EVIDENCE_APP_DIR` is the application's checkout, already built. For Podman Desktop,
+  `ls "$EVIDENCE_APP_DIR/packages/main/dist/index.cjs"` must find the file.
 - `EVIDENCE_HOME` is a work folder. Your files go in `$EVIDENCE_HOME/walkthroughs/`, results in
-  `$EVIDENCE_HOME/out/`.
+  `$EVIDENCE_HOME/out/`. Every `walkthroughs/` and `out/` path below is inside it.
 - `evidence-video` is on the PATH (this repository's `bin/`), and Podman or Docker is running.
 
 ## Steps
@@ -29,9 +30,14 @@ These must be true; if one is not, say which and stop:
    evidence-video init <name>     # lowercase letters, digits and dashes
    ```
 
-2. **Write the words** in `walkthroughs/<name>.md`: one `### step-id` per thing done on screen,
-   with one or two short sentences. A `|` marks the click: the words before it play while the
-   cursor rests on its target, the words after it once the new screen shows.
+2. **Write the words** in `walkthroughs/<name>.md`. Keep the generated `title:` line and
+   `## Script` heading. Under it, one `### step-id` per thing done on screen, with one or two
+   short sentences. A `|` marks the click: the words before it play while the cursor rests on
+   its target, the words after it once the new screen shows. With no `|`, as in a step that
+   only hovers, the sentence starts when the step starts.
+
+   Match the wording to the request: instructions for a how-to ("Open Images."), the first
+   person for an account of what you did ("I opened Images.").
 
    ```markdown
    ### open-images
@@ -56,7 +62,8 @@ These must be true; if one is not, say which and stop:
    - `show(id, …)` plays at normal speed; `wait(id, …)` is sped up under its Label.
    - Shell commands that prepare what the steps show go in the `setup` list. They run before
      the application starts, off camera. Make them repeatable (`podman rm -f x || true` first).
-   - The application starts with a fresh profile, past its welcome page.
+   - The application starts with a fresh profile, past its welcome page. It still shows the
+     machine's real containers and images: they will be in the video, so tell the person.
 
 4. **Rehearse** until it passes. It takes seconds and makes no video:
 
@@ -69,6 +76,9 @@ These must be true; if one is not, say which and stop:
    and names to build a locator from. Fix that step and rehearse again. This is also how to
    find a locator you do not know: write your best guess, rehearse, read the snapshot.
 
+   If it fails before the first step, the application did not start. Run it once more without
+   changing anything. If that fails too, check the build (see "Before you start") and stop.
+
 5. **Record and build** (one to three minutes; allow ten):
 
    ```sh
@@ -76,8 +86,11 @@ These must be true; if one is not, say which and stop:
    ```
 
 6. **Read the result** in `out/report.json`: `status` and the `video` path, relative to `out/`.
-   Look at a few frames in `out/<name>/qa/` (two per sentence) and check each shows what its
-   sentence says. Then give the person the video's full path.
+   The video's length is in the command's output (`plan: 5.4s raw -> 22.6s`).
+   Look at a few frames in `out/<name>/qa/` (two per sentence). The `-end` frame must show what
+   its sentence says; in the `-start` frame the cursor may still be on its way. "None approved
+   yet" in the output is about an optional review by a person: ignore it.
+   Then give the person the video's full path.
 
 ## Rules
 
