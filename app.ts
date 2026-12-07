@@ -5,7 +5,7 @@
 // `ctx.page`: an agent works with selectors, not page objects.
 
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -50,8 +50,15 @@ const READY_TIMEOUT_MS = 60_000;
 async function start(options: LaunchOptions): Promise<ElectronApplication> {
   const work = checkout();
   const home = await mkdtemp(join(tmpdir(), 'evidence-home-'));
+  // The walkthrough's profile folder, if it has one: what must be there already, such as an
+  // extension's storage. Its configuration/settings.json adds to SETTINGS.
+  if (options.profile) {
+    await cp(options.profile, home, { recursive: true, verbatimSymlinks: true });
+  }
+  const settingsFile = join(home, 'configuration', 'settings.json');
+  const seeded = existsSync(settingsFile) ? (JSON.parse(await readFile(settingsFile, 'utf-8')) as object) : {};
   await mkdir(join(home, 'configuration'), { recursive: true });
-  await writeFile(join(home, 'configuration', 'settings.json'), JSON.stringify(SETTINGS, undefined, 2));
+  await writeFile(settingsFile, JSON.stringify({ ...SETTINGS, ...seeded }, undefined, 2));
   // The electron package exports the path of its binary.
   const executablePath = createRequire(join(work, 'package.json'))('electron') as string;
   return electron.launch({

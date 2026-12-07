@@ -33,6 +33,11 @@ export interface LaunchOptions {
   recordVideo?: { dir: string; size: { width: number; height: number } };
   /** Command-line switches for the application. */
   extraArgs: string[];
+  /**
+   * A folder to lay over the fresh profile before the application starts (DemoDefinition.profile).
+   * An adapter that cannot do that must refuse it, not ignore it.
+   */
+  profile?: string;
 }
 
 /** The application under the camera, as the recorder needs it. Implemented in ../app.ts. */
@@ -65,6 +70,12 @@ export interface DemoContext extends DemoPages {
   glideTo(x: number, y: number): Promise<void>;
   /** Click the field, then type the text a key at a time so viewers can follow it. */
   type(target: Locator, text: string): Promise<void>;
+  /**
+   * The page of the <webview> on screen (in Podman Desktop, an extension's page), once one is
+   * shown: locate its elements there and pass them to click, hover and type as usual. The cursor
+   * is drawn over it.
+   */
+  webview(): Promise<Page>;
   /** Pause so the result stays on screen. Use sparingly: show steps already end with a short pause. */
   pause(ms: number): Promise<void>;
   /** Answer the next native "open file" dialogs with these paths instead of opening a dialog. */
@@ -102,6 +113,11 @@ export interface DemoDefinition {
   requires?: Requirement[];
   /** Shell commands run before the app starts, to reset containers, images or sandboxes. Defaults to none. */
   setup?: string[];
+  /**
+   * A folder, relative to the steps file, laid over the application's fresh profile before it
+   * starts: what must already be there, such as an extension's storage or settings. Defaults to none.
+   */
+  profile?: string;
   steps: Step[];
   /** Runs in the app after the last step, off camera, e.g. to remove what the demo created. Defaults to none. */
   cleanup?: StepAction;

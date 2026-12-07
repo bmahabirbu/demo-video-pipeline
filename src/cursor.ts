@@ -42,42 +42,47 @@ export function installFakeCursor(): void {
   });
   document.documentElement.appendChild(cursor);
 
-  document.addEventListener(
-    'mousemove',
-    event => {
-      cursor.style.display = 'block';
-      cursor.style.left = `${event.clientX}px`;
-      cursor.style.top = `${event.clientY}px`;
-    },
-    true,
-  );
+  const move = (x: number, y: number): void => {
+    cursor.style.display = 'block';
+    cursor.style.left = `${x}px`;
+    cursor.style.top = `${y}px`;
+  };
 
-  document.addEventListener(
-    'mousedown',
-    event => {
-      const ripple = document.createElement('div');
-      Object.assign(ripple.style, {
-        position: 'fixed',
-        left: `${event.clientX - 18}px`,
-        top: `${event.clientY - 18}px`,
-        width: '36px',
-        height: '36px',
-        borderRadius: '50%',
-        border: '3px solid rgba(250, 204, 21, .95)',
-        background: 'rgba(250, 204, 21, .25)',
-        pointerEvents: 'none',
-        zIndex: '2147483646',
-        transition: 'transform .45s ease-out, opacity .45s ease-out',
-        transform: 'scale(.4)',
-        opacity: '1',
-      });
-      document.documentElement.appendChild(ripple);
-      requestAnimationFrame(() => {
-        ripple.style.transform = 'scale(1.6)';
-        ripple.style.opacity = '0';
-      });
-      setTimeout(() => ripple.remove(), 600);
-    },
-    true,
-  );
+  const ripple = (x: number, y: number): void => {
+    const circle = document.createElement('div');
+    Object.assign(circle.style, {
+      position: 'fixed',
+      left: `${x - 18}px`,
+      top: `${y - 18}px`,
+      width: '36px',
+      height: '36px',
+      borderRadius: '50%',
+      border: '3px solid rgba(250, 204, 21, .95)',
+      background: 'rgba(250, 204, 21, .25)',
+      pointerEvents: 'none',
+      zIndex: '2147483646',
+      transition: 'transform .45s ease-out, opacity .45s ease-out',
+      transform: 'scale(.4)',
+      opacity: '1',
+    });
+    document.documentElement.appendChild(circle);
+    requestAnimationFrame(() => {
+      circle.style.transform = 'scale(1.6)';
+      circle.style.opacity = '0';
+    });
+    setTimeout(() => circle.remove(), 600);
+  };
+
+  document.addEventListener('mousemove', event => move(event.clientX, event.clientY), true);
+  document.addEventListener('mousedown', event => ripple(event.clientX, event.clientY), true);
+
+  // Mouse events over an embedded <webview> reach the webview, not this document: there the
+  // recorder draws the cursor and its ripple through these.
+  (window as unknown as { __demoCursor: DemoCursor }).__demoCursor = { move, ripple };
+}
+
+/** What installFakeCursor leaves on the window, for the recorder to call. */
+export interface DemoCursor {
+  move(x: number, y: number): void;
+  ripple(x: number, y: number): void;
 }

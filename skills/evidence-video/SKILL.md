@@ -12,6 +12,9 @@ description: >-
 You write two small files. Filming, voice, subtitles and editing are plain scripts: they need
 no AI and give the same video every time.
 
+To film an extension loaded from a local checkout, also read
+`skills/podman-desktop-extension-video/SKILL.md`.
+
 ## Before you start
 
 Run every command from this repository's folder, as `bin/evidence-video …` (plain

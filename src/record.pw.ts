@@ -25,14 +25,16 @@
 // leaves the last good recording and its video alone. A rehearsal (DEMO_REHEARSE=1) runs the
 // same steps as fast as they go, without video, and reports in out/<name>/rehearsal/.
 
+import { existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 
 import { app } from '../app.ts';
 import {
+  DEMOS_DIR,
   OUT_ROOT,
   outDir,
   type Point,
@@ -43,7 +45,7 @@ import {
   WINDOW,
   writeJson,
 } from '../studio/src/project.ts';
-import { installFakeCursor } from './cursor.ts';
+import { type DemoCursor, installFakeCursor } from './cursor.ts';
 import type { DemoContext, DemoDefinition } from './define.ts';
 import { ATTEMPT_FOLDERS, listDemoNames, loadDemoActions } from './demo.ts';
 import { hideSyncMarker, showSyncMarker, SYNC_MARKER_MS } from './markers.ts';
@@ -54,6 +56,9 @@ const SHOW_SETTLE_MS = 800;
 /** The cursor rests on its target this long before clicking, so viewers see what is clicked. */
 const REST_BEFORE_CLICK_MS = 200;
 const WINDOW_APPEAR_TIMEOUT_MS = 60_000;
+const WEBVIEW_TIMEOUT_MS = 30_000;
+/** How long ctx.webview() insists on finding the webview's page by its address. */
+const WEBVIEW_BY_ADDRESS_MS = 5_000;
 
 const rehearsal = process.env.DEMO_REHEARSE === '1';
 const selected = process.env.DEMOS ? process.env.DEMOS.split(',').filter(Boolean) : await listDemoNames();
@@ -129,6 +134,56 @@ function toPoint(pointer: Pointer): Point {
   };
 }
 
+/** Draw the window's cursor or its ripple directly: mouse events over a webview never reach the window's document. */
+async function drawCursor(page: Page, what: keyof DemoCursor, x: number, y: number): Promise<void> {
+  await page.evaluate(
+    ([what, x, y]) => (window as unknown as { __demoCursor?: DemoCursor }).__demoCursor?.[what](x, y),
+    [what, x, y] as const,
+  );
+}
+
+/** An address without its #fragment: an extension's page changes it as it navigates. */
+function withoutFragment(url: string): string {
+  return url.split('#')[0];
+}
+
+/** The <webview> elements on screen (extension pages): each one's address and its corner in the window. */
+async function shownWebviews(page: Page): Promise<{ url: string; x: number; y: number }[]> {
+  const shown = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement & { getURL?: () => string }>('webview')]
+      .map(view => ({ view, rect: view.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.width > 0 && rect.height > 0)
+      .map(({ view, rect }) => {
+        let url = view.getAttribute('src') ?? '';
+        try {
+          url = view.getURL?.() ?? url;
+        } catch {
+          // not attached yet: its src will do
+        }
+        return { url, x: rect.x, y: rect.y };
+      }),
+  );
+  return shown.map(view => ({ ...view, url: withoutFragment(view.url) }));
+}
+
+/**
+ * Where the page of `target` starts in the window: nothing for the window itself, else the corner
+ * of the <webview> showing it (an extension's page), so the cursor glides to the right spot.
+ */
+async function pageOrigin(page: Page, target: Locator): Promise<Pointer | undefined> {
+  if (target.page() === page) {
+    return undefined;
+  }
+  const shown = await shownWebviews(page);
+  const url = withoutFragment(target.page().url());
+  // By address; a lone webview is taken as the one, should its address differ.
+  const view = shown.find(candidate => candidate.url === url) ?? (shown.length === 1 ? shown[0] : undefined);
+  if (!view) {
+    throw new Error(`${target} is in a page the window does not show: open the extension's page first`);
+  }
+  return { x: view.x, y: view.y };
+}
+
 function createContext(page: Page, electronApp: ElectronApplication, cue: CueState, pointer: Pointer): DemoContext {
   const glideTo = async (x: number, y: number): Promise<void> => {
     if (rehearsal) {
@@ -140,7 +195,9 @@ function createContext(page: Page, electronApp: ElectronApplication, cue: CueSta
       for (let i = 1; i <= frames; i++) {
         const t = i / frames;
         const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-        await page.mouse.move(from.x + (x - from.x) * eased, from.y + (y - from.y) * eased);
+        const at = { x: from.x + (x - from.x) * eased, y: from.y + (y - from.y) * eased };
+        await page.mouse.move(at.x, at.y);
+        await drawCursor(page, 'move', at.x, at.y);
         await page.waitForTimeout(12);
       }
     }
@@ -148,18 +205,21 @@ function createContext(page: Page, electronApp: ElectronApplication, cue: CueSta
     pointer.y = y;
   };
 
-  const glideToLocator = async (target: Locator): Promise<void> => {
+  /** Glide to the target; true when it is in a webview. */
+  const glideToLocator = async (target: Locator): Promise<boolean> => {
     await expect(target).toBeVisible();
     await target.scrollIntoViewIfNeeded();
     const box = await target.boundingBox();
     if (!box) {
       throw new Error(`No bounding box for ${target}`);
     }
-    await glideTo(box.x + box.width / 2, box.y + box.height / 2);
+    const origin = await pageOrigin(page, target);
+    await glideTo((origin?.x ?? 0) + box.x + box.width / 2, (origin?.y ?? 0) + box.y + box.height / 2);
+    return origin !== undefined;
   };
 
   const click = async (target: Locator): Promise<void> => {
-    await glideToLocator(target);
+    const inWebview = await glideToLocator(target);
     // The cue is when the cursor arrives: always before the click, whatever the click changes.
     const setsCue = cue.at === undefined;
     if (setsCue) {
@@ -168,6 +228,9 @@ function createContext(page: Page, electronApp: ElectronApplication, cue: CueSta
     }
     if (!rehearsal) {
       await page.waitForTimeout(REST_BEFORE_CLICK_MS);
+      if (inWebview) {
+        await drawCursor(page, 'ripple', pointer.x, pointer.y);
+      }
     }
     if (setsCue) {
       cue.click = Date.now();
@@ -181,8 +244,37 @@ function createContext(page: Page, electronApp: ElectronApplication, cue: CueSta
     electronApp,
     expect,
     click,
-    hover: glideToLocator,
+    hover: async (target): Promise<void> => {
+      // over a webview, the window's mouse moves reach the webview's page: it shows its hover styles
+      await glideToLocator(target);
+    },
     glideTo,
+    webview: async (): Promise<Page> => {
+      // An extension's webview is a page of its own. Take the one whose address is that of the
+      // <webview> on screen; should no address match for a while, the newest page that answers.
+      const started = Date.now();
+      while (Date.now() - started < WEBVIEW_TIMEOUT_MS) {
+        const shown = await shownWebviews(page);
+        const others = electronApp
+          .windows()
+          .filter(window => window !== page)
+          .reverse();
+        const matching = others.filter(other => shown.some(view => view.url === withoutFragment(other.url())));
+        const byAge = shown.length > 0 && Date.now() - started > WEBVIEW_BY_ADDRESS_MS ? others : [];
+        for (const candidate of matching.length > 0 ? matching : byAge) {
+          try {
+            await candidate.evaluate(() => true);
+            return candidate;
+          } catch {
+            // closed or stale: try the next one
+          }
+        }
+        await page.waitForTimeout(250);
+      }
+      throw new Error(
+        `No extension page is shown after ${WEBVIEW_TIMEOUT_MS / 1000}s: open it from the navigation before ctx.webview()`,
+      );
+    },
     type: async (target, text): Promise<void> => {
       await click(target);
       await target.fill('');
@@ -211,10 +303,38 @@ function createContext(page: Page, electronApp: ElectronApplication, cue: CueSta
   };
 }
 
+/**
+ * A picture of the window. With a webview on screen, pass the application: Playwright's screenshot
+ * lays the webview's content out wider than it is, cut off on the right, so Electron takes it.
+ */
+async function saveWindowPicture(page: Page, file: string, electronApp?: ElectronApplication): Promise<void> {
+  if (electronApp) {
+    try {
+      const browserWindow = await electronApp.browserWindow(page);
+      const png = await browserWindow.evaluate(async window => (await window.capturePage()).toPNG().toString('base64'));
+      await writeFile(file, Buffer.from(png, 'base64'));
+      return;
+    } catch {
+      // fall back to Playwright's screenshot
+    }
+  }
+  await page.screenshot({ path: file });
+}
+
 /** What the page shows when a step fails: a picture, and its accessibility tree as text, which is cheaper to read. */
-async function saveFailure(page: Page, dir: string, demo: string): Promise<void> {
+async function saveFailure(page: Page, dir: string, demo: string, electronApp?: ElectronApplication): Promise<void> {
+  // An extension's webview is a page of its own, not in the window's snapshot.
+  const webviews = electronApp?.windows().filter(window => window !== page) ?? [];
+  for (const [index, webview] of webviews.entries()) {
+    try {
+      const file = webviews.length === 1 ? 'failure.webview.aria.yml' : `failure.webview-${index + 1}.aria.yml`;
+      await writeFile(join(dir, file), await webview.locator('body').ariaSnapshot({ timeout: 5_000 }));
+    } catch {
+      // closed or stale webview: nothing to save
+    }
+  }
   try {
-    await page.screenshot({ path: join(dir, 'failure.png') });
+    await saveWindowPicture(page, join(dir, 'failure.png'), webviews.length > 0 ? electronApp : undefined);
   } catch (error: unknown) {
     console.error(`[${demo}] could not save failure.png:`, error);
   }
@@ -252,6 +372,10 @@ async function recordDemo(name: string): Promise<void> {
 
   try {
     demo = await loadDemoActions(name);
+    const profile = demo.profile ? resolve(DEMOS_DIR, demo.profile) : undefined;
+    if (profile && !existsSync(profile)) {
+      throw new Error(`${name}.steps.ts names the profile folder "${demo.profile}", and ${profile} does not exist`);
+    }
     await checkRequirements(demo);
     await runSetup(demo);
 
@@ -260,11 +384,13 @@ async function recordDemo(name: string): Promise<void> {
     electronApp = await app.launch({
       recordVideo: rehearsal ? undefined : { dir: videoDir, size: { width: VIDEO.width, height: VIDEO.height } },
       extraArgs: scale ? [`--force-device-scale-factor=${scale}`] : [],
+      profile,
     });
     await sizeWindowWhenItAppears(electronApp);
     page = await app.firstPage(electronApp);
     appVersion = await electronApp.evaluate(({ app: electron }) => electron.getVersion());
-    await page.context().addInitScript(installFakeCursor);
+    // On the window only: an extension's webview is a page too, and the window's cursor is drawn over it.
+    await page.addInitScript(installFakeCursor);
     await page.evaluate(installFakeCursor);
     const pointer: Pointer = { x: WINDOW.width / 2, y: WINDOW.height / 2 };
     await page.mouse.move(pointer.x, pointer.y);
@@ -285,7 +411,7 @@ async function recordDemo(name: string): Promise<void> {
           await page.waitForTimeout(SHOW_SETTLE_MS);
         }
       } catch (error: unknown) {
-        await saveFailure(page, attempt, name);
+        await saveFailure(page, attempt, name, electronApp);
         throw new Error(`Step "${step.id}" failed: ${error instanceof Error ? error.message : String(error)}`, {
           cause: error,
         });

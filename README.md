@@ -47,6 +47,19 @@ bin/evidence-video rehearse <name>   # seconds, no video: do the clicks work?
 bin/evidence-video all <name>        # films, then builds the video
 ```
 
+**An extension.** To film any extension built from its own checkout, such as a pull request in
+its repository, ask for example:
+
+> Read skills/podman-desktop-extension-video/SKILL.md, then make a short video of what
+> pull request 123 of the bootc extension changes. The extension is in ../extension-bootc.
+
+That skill is for every extension. What is particular to one extension is in a skill of its own
+next to it: `skills/ai-lab-video/` for Podman AI Lab.
+
+The walkthrough loads the extension from its folder on camera, works in its pages (webviews,
+through `ctx.webview()`), and can name a `profile` folder: settings and extension storage laid
+over the fresh profile before Podman Desktop starts.
+
 A Podman Desktop checkout elsewhere: set `EVIDENCE_APP_DIR`. Another work folder: set
 `EVIDENCE_HOME`. The example macaron-bot wrote (it starts three nginx containers named
 `macaron-…`) runs with `EVIDENCE_HOME="$PWD/podman-desktop/example" bin/evidence-video all verify`.
@@ -134,13 +147,17 @@ image when it is missing. Set `DEMO_STUDIO_IMAGE` to use an image from a registr
 | `app.ts` | The adapter: the one file that knows the application. This one launches Podman Desktop. |
 | `bin/evidence-video` | The command. |
 | `skills/evidence-video/` | Skill for an AI assistant making a video with this repository's command. |
+| `skills/podman-desktop-extension-video/` | Its addition for any Podman Desktop extension built from a local checkout. |
+| `skills/ai-lab-video/` | What is particular to Podman AI Lab, on top of the extension skill. |
 | `skills/demo-video/` | Skill for an AI assistant writing a demo in the Kaiden repository. |
 | `skills/macaron-verify-video/` | The instructions macaron-bot gets, to add to its environment's `AGENTS.md`. |
 | `podman-desktop/example/` | The script and clicks macaron-bot wrote for podman-desktop#20415. |
 | `kaiden/` | Kaiden's adapter, script template and one demo, for reference. |
 
-For another application, replace `app.ts`: how to launch it, how to get its first window past
-any welcome page, how to close it, and its name. Nothing else is application-specific.
+For another application, replace `app.ts`: how to launch it (with the walkthrough's `profile`
+folder, if it names one, laid over the fresh profile), how to get its first window past any
+welcome page, how to close it, and its name. Nothing else is application-specific: the recorder
+knows `<webview>` elements, not Podman Desktop's extensions.
 
 ## Status
 
