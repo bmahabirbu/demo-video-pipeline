@@ -65,6 +65,8 @@ in this repository, or the folder in `EVIDENCE_HOME` when that is set.
    - `ctx.click(locator)`, `ctx.hover(locator)`, `ctx.type(locator, text)` move the visible
      cursor. Use them, not `locator.click()`.
    - End each step with `ctx.expect(...)` on what the step shows.
+   - A name in `getByRole` matches part of a label, so `Images` also finds `Disk Images`: add
+     `exact: true` when a failure says two elements matched.
    - `show(id, …)` plays at normal speed; `wait(id, …)` is sped up under its Label.
    - Shell commands that prepare what the steps show go in the `setup` list. They run before
      the application starts, off camera. Make them repeatable (`podman rm -f x || true` first).

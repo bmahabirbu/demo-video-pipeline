@@ -165,6 +165,9 @@ knows `<webview>` elements, not Podman Desktop's extensions.
   the container. The studio's unit tests pass (`npm ci && npm test` in `studio/`).
 - Getting started for Podman Desktop was tried from a fresh clone by an assistant given only the
   skill: it produced a 22-second video in three rehearsals and one recording.
+- Extensions, on macOS: a pull request's change in Podman AI Lab, and a tour of the bootc
+  extension by an assistant given only the general extension skill (two rehearsals, one locator
+  to fix).
 - The macaron-bot run was one pull request, on a developer machine, with nothing posted to GitHub.
 - Not tested: Linux with a virtual display (it must be at least 1920×1080), pulling the image
   from a registry, Docker.
