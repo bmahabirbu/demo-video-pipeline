@@ -151,7 +151,7 @@ async function record(names: string[], rehearse: boolean, flags: Flags): Promise
       if (existsSync(join(folder, 'failure.aria.yml'))) {
         console.log(`      the page when it failed, as text: ${folder}/failure.aria.yml (picture: failure.png)`);
       } else {
-        console.log('      it failed before the first step: the application did not start. Run it once more.');
+        console.log('      it failed before the first step: the application did not start.');
       }
     } else {
       console.log(`FAIL  ${name}: the recorder wrote nothing`);
