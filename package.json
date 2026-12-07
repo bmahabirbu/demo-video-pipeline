@@ -1,0 +1,14 @@
+{
+  "name": "demo-video-pipeline",
+  "version": "0.1.0",
+  "description": "Turns a scripted walkthrough of an Electron application into a narrated, subtitled video: Playwright films the steps, a container does the voice, the edit and the checks.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@playwright/test": "1.57.0"
+  },
+  "scripts": {
+    "evidence-video": "node src/cli.ts",
+    "test": "npm --prefix studio test"
+  }
+}
