@@ -140,19 +140,33 @@ image when it is missing. Set `DEMO_STUDIO_IMAGE` to use an image from a registr
 
 ## What is in this repository
 
-| Path | What it is |
-|---|---|
-| `src/` | The recorder: films the steps with Playwright. Runs next to the application. |
-| `studio/` | Everything after filming, and the `Containerfile` of its image. |
-| `app.ts` | The adapter: the one file that knows the application. This one launches Podman Desktop. |
-| `bin/evidence-video` | The command. |
-| `skills/evidence-video/` | Skill for an AI assistant making a video with this repository's command. |
-| `skills/podman-desktop-extension-video/` | Its addition for any Podman Desktop extension built from a local checkout. |
-| `skills/ai-lab-video/` | What is particular to Podman AI Lab, on top of the extension skill. |
-| `skills/demo-video/` | Skill for an AI assistant writing a demo in the Kaiden repository. |
-| `skills/macaron-verify-video/` | The instructions macaron-bot gets, to add to its environment's `AGENTS.md`. |
-| `podman-desktop/example/` | The script and clicks macaron-bot wrote for podman-desktop#20415. |
-| `kaiden/` | Kaiden's adapter, script template and one demo, for reference. |
+One working pipeline, set up for Podman Desktop, plus reference copies of the parts that differ
+for Kaiden.
+
+```
+demo-video-pipeline/
+├── src/                  the recorder: films the steps with Playwright, next to the application
+├── studio/               everything after filming (voice, edit, subtitles, checks) + Containerfile
+├── app.ts                the adapter: the one file that knows the application (Podman Desktop)
+├── bin/evidence-video    the command
+├── skills/               what an AI assistant reads
+│   ├── evidence-video/                    any Podman Desktop video
+│   ├── podman-desktop-extension-video/    any extension built from a local checkout, on top of it
+│   ├── ai-lab-video/                      what is particular to Podman AI Lab, on top of that
+│   ├── demo-video/                        Kaiden's skill, used inside the Kaiden repository
+│   └── macaron-verify-video/              the section macaron-bot gets in its AGENTS.md
+├── podman-desktop/example/   the script and clicks macaron-bot wrote for podman-desktop#20415
+└── kaiden/                   Kaiden's adapter, script template and one demo: reference only
+```
+
+**Why `kaiden/` is a folder of copies and not live code.** Kaiden's adapter imports Kaiden's own
+end-to-end test helpers and page objects, and those paths only resolve inside the Kaiden
+repository. So Kaiden keeps a full copy of the recorder, the studio and its skill in its own
+tree (`tests/demos`), and that copy makes its videos. The files in `kaiden/` here show what
+differs for a second application: the adapter, the script template and one real demo, to compare
+with the root `app.ts`.
+
+The studio therefore exists in two places: a fix to it goes to both.
 
 For another application, replace `app.ts`: how to launch it (with the walkthrough's `profile`
 folder, if it names one, laid over the fresh profile), how to get its first window past any
