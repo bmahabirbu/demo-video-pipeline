@@ -8,6 +8,59 @@ It was built for [Kaiden](https://github.com/openkaiden/kaiden) tutorials, then 
 with macaron-bot on Podman Desktop: asked to verify a pull request and show how, the bot wrote
 the script and the clicks, and this pipeline filmed and edited a 76-second video of its check.
 
+## Getting started
+
+The idea in both cases: prepare the machine once, then ask an AI assistant such as Claude Code
+to make the video. The assistant follows a skill, writes the script and the clicks, and runs the
+pipeline. You need Node.js 24, Podman (or Docker) running, and the application's own build tools.
+
+### Podman Desktop
+
+1. Clone this repository and install its one dependency:
+   ```sh
+   git clone https://github.com/bmahabirbu/demo-video-pipeline && cd demo-video-pipeline
+   npm ci
+   ```
+2. Build the studio image, once (a few minutes, about 1.8 GB):
+   ```sh
+   podman build -t localhost/demo-studio:latest -f studio/Containerfile studio
+   ```
+3. Clone and build Podman Desktop, once:
+   ```sh
+   git clone https://github.com/podman-desktop/podman-desktop ../podman-desktop
+   (cd ../podman-desktop && pnpm install && pnpm build)
+   ```
+4. Tell the pipeline where things are, in the terminal you will start the assistant from:
+   ```sh
+   export EVIDENCE_APP_DIR="$PWD/../podman-desktop"
+   export EVIDENCE_HOME="$PWD/work"
+   export PATH="$PWD/bin:$PATH"
+   ```
+5. Start the assistant in this folder and ask, for example:
+   > Read skills/evidence-video/SKILL.md, then make a video showing where to pull an image in
+   > Podman Desktop.
+6. Done. The assistant reports the video's path; it is the `.mp4` in `work/out/<name>/`.
+
+### Kaiden
+
+Kaiden has the pipeline and the skill in its own tree (see "Use with Kaiden" below), so there
+is nothing to clone from here.
+
+1. Clone the branch and install:
+   ```sh
+   git clone -b demo-video-pipeline https://github.com/bmahabirbu/kaiden && cd kaiden
+   pnpm install
+   ```
+2. Build Kaiden for recording, once and after application changes:
+   ```sh
+   pnpm run test:e2e:build
+   ```
+3. Start the assistant in the repository and ask, for example:
+   > Make a demo video showing how to add a skill.
+
+   It follows `.agents/skills/demo-video/SKILL.md`. The studio image is built on the first run.
+4. Done. The video is the `.mp4` in `tests/demos/out/<name>/`.
+
 ## How it works
 
 1. **The script is written.** Each step is a short sentence of narration (`<name>.md`) and the
@@ -42,6 +95,7 @@ writes its own:
 | `studio/` | Everything after filming, and the `Containerfile` of its image. Knows nothing about the application. |
 | `app.ts` | The adapter: the one file that knows the application. This one launches Podman Desktop. |
 | `bin/evidence-video` | The command. |
+| `skills/evidence-video/` | Skill for an AI assistant making a video with this repository's command. |
 | `skills/demo-video/` | Skill for an AI assistant writing a demo in the Kaiden repository. |
 | `skills/macaron-verify-video/` | The instructions macaron-bot gets, to add to its environment's `AGENTS.md`. |
 | `podman-desktop/example/` | The script and clicks macaron-bot wrote for podman-desktop#20415. |

@@ -1,0 +1,92 @@
+---
+name: evidence-video
+description: >-
+  Make a short narrated, subtitled video of steps in a desktop application (Podman Desktop with
+  this repository's adapter) with the evidence-video command: write what happens on screen and
+  the clicks that do it, rehearse, then record and build. Use when asked for a video, a
+  walkthrough or a recording of how something is done or was checked in the application.
+---
+
+# Making a video with evidence-video
+
+You write two small files. Filming, voice, subtitles and editing are plain scripts: they need
+no AI and give the same video every time.
+
+## Before you start
+
+These must be true; if one is not, say which and stop:
+
+- `EVIDENCE_APP_DIR` is the application's checkout, already built.
+- `EVIDENCE_HOME` is a work folder. Your files go in `$EVIDENCE_HOME/walkthroughs/`, results in
+  `$EVIDENCE_HOME/out/`.
+- `evidence-video` is on the PATH (this repository's `bin/`), and Podman or Docker is running.
+
+## Steps
+
+1. **Create the two files**, each with an example to replace:
+
+   ```sh
+   evidence-video init <name>     # lowercase letters, digits and dashes
+   ```
+
+2. **Write the words** in `walkthroughs/<name>.md`: one `### step-id` per thing done on screen,
+   with one or two short sentences. A `|` marks the click: the words before it play while the
+   cursor rests on its target, the words after it once the new screen shows.
+
+   ```markdown
+   ### open-images
+
+   Open Images. | Every image on the machine is listed here.
+   ```
+
+   A slow step (a pull, a start-up) is a wait: a `Label: ...` line and no sentence.
+
+3. **Write the clicks** in `walkthroughs/<name>.steps.ts`: the same step ids in the same order.
+
+   ```ts
+   show('open-images', async ctx => {
+     await ctx.click(ctx.page.getByRole('link', { name: 'Images' }));
+     await ctx.expect(ctx.page.getByRole('region', { name: 'images' })).toBeVisible();
+   }),
+   ```
+
+   - `ctx.click(locator)`, `ctx.hover(locator)`, `ctx.type(locator, text)` move the visible
+     cursor. Use them, not `locator.click()`.
+   - End each step with `ctx.expect(...)` on what the step shows.
+   - `show(id, …)` plays at normal speed; `wait(id, …)` is sped up under its Label.
+   - Shell commands that prepare what the steps show go in the `setup` list. They run before
+     the application starts, off camera. Make them repeatable (`podman rm -f x || true` first).
+   - The application starts with a fresh profile, past its welcome page.
+
+4. **Rehearse** until it passes. It takes seconds and makes no video:
+
+   ```sh
+   evidence-video rehearse <name>
+   ```
+
+   When a step fails, the message names it. Read
+   `out/<name>/rehearsal/failure.aria.yml`: the page at that moment, as text, with the roles
+   and names to build a locator from. Fix that step and rehearse again. This is also how to
+   find a locator you do not know: write your best guess, rehearse, read the snapshot.
+
+5. **Record and build** (one to three minutes; allow ten):
+
+   ```sh
+   evidence-video all <name>
+   ```
+
+6. **Read the result** in `out/report.json`: `status` and the `video` path, relative to `out/`.
+   Look at a few frames in `out/<name>/qa/` (two per sentence) and check each shows what its
+   sentence says. Then give the person the video's full path.
+
+## Rules
+
+- Eight steps or fewer. Say only what the screen shows.
+- Do not click anything that leaves the application, such as a link that opens the browser:
+  `ctx.hover` it and say what it would do.
+- Name anything you create with a clear prefix and remove it when you are done. Leave the
+  person's other containers and images alone.
+- After changing only the words, run `evidence-video build <name>`: no new recording is needed.
+- Warnings in the report (a long still frame, a silence) do not fail the build. Report them;
+  do not loop on rewriting to clear them.
+- After two failed recordings of the same step, stop and say what fails.
