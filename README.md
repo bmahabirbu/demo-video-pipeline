@@ -33,11 +33,6 @@ The two builds take a few minutes each. The studio image is about 1.8 GB.
 > Read skills/evidence-video/SKILL.md, then make a video showing where to pull an image in
 > Podman Desktop.
 
-For an extension built from its own checkout:
-
-> Read skills/podman-desktop-extension-video/SKILL.md, then make a short video of what
-> pull request 123 of the bootc extension changes. The extension is in ../extension-bootc.
-
 **3. Watch.** The video is the `.mp4` in `work/out/<name>/`. It shows your machine's real
 containers and images.
 
@@ -55,6 +50,32 @@ Options:
 - `EVIDENCE_HOME`: another work folder. The example macaron-bot wrote runs with
   `EVIDENCE_HOME="$PWD/podman-desktop/example" bin/evidence-video all verify` (it starts three
   nginx containers named `macaron-…`).
+
+### A Podman Desktop extension
+
+Any extension can be filmed from its own checkout, for example to show a pull request.
+
+**1. Set up.** Do the Podman Desktop setup above, then build the extension in its checkout
+(`pnpm install && pnpm build`, or what its README says).
+
+**2. Ask.** Start the assistant in the `demo-video-pipeline` folder:
+
+> Read skills/podman-desktop-extension-video/SKILL.md, then make a short video of what
+> pull request 123 of the bootc extension changes. The extension is in ../extension-bootc.
+
+**3. Watch.** The video is the `.mp4` in `work/out/<name>/`, as before.
+
+What the walkthrough does:
+
+- **Loads the extension on camera**, sped up, the way a developer does: it turns on Development
+  Mode, then adds the extension's folder under Extensions > Local Extensions.
+- **Works in the extension's pages.** They are webviews: a step gets one with `ctx.webview()`
+  and clicks in it as usual. The cursor is drawn over it.
+- **Can prepare a profile.** A `profile` folder named in the steps file is laid over the fresh
+  profile before Podman Desktop starts: settings the extension reads, or data it needs.
+
+`skills/podman-desktop-extension-video/` covers every extension. What is particular to one goes
+in a skill of its own next to it, such as `skills/ai-lab-video/` for Podman AI Lab.
 
 ### Kaiden
 
@@ -136,16 +157,12 @@ demo-video-pipeline/
 │   ├── demo-video/                        Kaiden's skill, used inside the Kaiden repository
 │   └── macaron-verify-video/              the section macaron-bot gets in its AGENTS.md
 ├── podman-desktop/example/   the script and clicks macaron-bot wrote for podman-desktop#20415
-└── kaiden/                   Kaiden's adapter, script template and one demo: reference only
+└── kaiden/                   an example for another application: Kaiden's adapter and one demo
 ```
 
-**Why `kaiden/` is reference only.** Kaiden's adapter imports Kaiden's own end-to-end test
-helpers, which only resolve inside the Kaiden repository. So Kaiden keeps a full copy of the
-pipeline in its tree (`tests/demos`). The files here show what differs for a second
-application. The studio exists in both places: a fix to it goes to both.
-
-**Another application.** Replace `app.ts`: how to launch the application, get its first window
-past any welcome page, and close it. Nothing else is specific to an application.
+**Another application.** `app.ts` is the only file that knows the application, and it can be
+adapted to any Electron application: how to launch it, get its first window past any welcome
+page, and close it. `kaiden/` is an example of that for Kaiden.
 
 ## Status
 
