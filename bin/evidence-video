@@ -1,9 +1,11 @@
 #!/bin/sh
 # evidence-video: record what you did in the application and make a video of it.
 # EVIDENCE_HOME holds the walkthroughs you write, the output and the narration cache.
+# Default: work/ in this repository.
 set -eu
-: "${EVIDENCE_HOME:?Set EVIDENCE_HOME to a folder outside the repository checkout}"
 tool="$(cd "$(dirname "$0")/.." && pwd)"
+# Without EVIDENCE_HOME, work in this repository's work/ folder (ignored by git).
+export EVIDENCE_HOME="${EVIDENCE_HOME:-$tool/work}"
 export DEMO_DEMOS_DIR="$EVIDENCE_HOME/walkthroughs"
 export DEMO_OUT_DIR="$EVIDENCE_HOME/out"
 export DEMO_CACHE_DIR="$EVIDENCE_HOME/cache"

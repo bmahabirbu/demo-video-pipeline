@@ -3,3 +3,4 @@ out/
 cache/
 .cache/
 .DS_Store
+work/

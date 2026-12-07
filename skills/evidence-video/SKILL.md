@@ -14,13 +14,16 @@ no AI and give the same video every time.
 
 ## Before you start
 
-These must be true; if one is not, say which and stop:
+Run every command from this repository's folder, as `bin/evidence-video …` (plain
+`evidence-video` below, for short). These must be true; if one is not, say which and stop:
 
-- `EVIDENCE_APP_DIR` is the application's checkout, already built. For Podman Desktop,
-  `ls "$EVIDENCE_APP_DIR/packages/main/dist/index.cjs"` must find the file.
-- `EVIDENCE_HOME` is a work folder. Your files go in `$EVIDENCE_HOME/walkthroughs/`, results in
-  `$EVIDENCE_HOME/out/`. Every `walkthroughs/` and `out/` path below is inside it.
-- `evidence-video` is on the PATH (this repository's `bin/`), and Podman or Docker is running.
+- The application's checkout is built. It is the folder in `EVIDENCE_APP_DIR`, or a
+  `podman-desktop` folder next to this repository. For Podman Desktop,
+  `packages/main/dist/index.cjs` must exist in it.
+- Podman or Docker is running.
+
+Your files go in `walkthroughs/` and results in `out/`, both inside the work folder: `work/`
+in this repository, or the folder in `EVIDENCE_HOME` when that is set.
 
 ## Steps
 

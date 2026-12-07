@@ -4,10 +4,12 @@
 // macaron's podman-desktop environment does, with a fresh profile, and hands steps only
 // `ctx.page`: an agent works with selectors, not page objects.
 
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { _electron as electron, type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
@@ -17,11 +19,17 @@ import type { DemoApp, LaunchOptions } from './src/define.ts';
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface DemoPages {}
 
-/** The Podman Desktop checkout, already built (`pnpm build`). */
+/**
+ * The Podman Desktop checkout, already built (`pnpm build`): EVIDENCE_APP_DIR, or macaron's
+ * checkout, or a `podman-desktop` folder next to this repository.
+ */
 function checkout(): string {
-  const dir = process.env.EVIDENCE_APP_DIR ?? process.env.MACARON_WORK;
-  if (!dir) {
-    throw new Error('Set EVIDENCE_APP_DIR (or MACARON_WORK) to the built Podman Desktop checkout');
+  const beside = join(dirname(fileURLToPath(import.meta.url)), '..', 'podman-desktop');
+  const dir = process.env.EVIDENCE_APP_DIR ?? process.env.MACARON_WORK ?? beside;
+  if (!existsSync(join(dir, 'package.json'))) {
+    throw new Error(
+      `No Podman Desktop checkout at ${dir}. Clone and build it there, or set EVIDENCE_APP_DIR to a built checkout.`,
+    );
   }
   return dir;
 }
